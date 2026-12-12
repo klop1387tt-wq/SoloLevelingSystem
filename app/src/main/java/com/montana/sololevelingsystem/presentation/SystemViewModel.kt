@@ -37,7 +37,6 @@ class SystemViewModel @Inject constructor(
     val missionsState: StateFlow<List<MissionEntity>> = missionRepository.missions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // وضعیت تایمر (ثانیه‌های باقی‌مانده)
     private val _timeLeft = MutableStateFlow(0L)
     val timeLeft: StateFlow<Long> = _timeLeft
 
@@ -51,14 +50,17 @@ class SystemViewModel @Inject constructor(
             val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
             val prefs = context.getSharedPreferences("solo_prefs", Context.MODE_PRIVATE)
             val lastMissionDate = prefs.getString("last_mission_date", "")
+            val isPenaltySaved = prefs.getBoolean("is_penalty", false)
 
-            if (lastMissionDate != today) {
+            // اگر روز عوض شده و در حالت مجازات نیستیم، ماموریت جدید بده
+            if (lastMissionDate != today && !isPenaltySaved) {
                 val currentPlayer = playerRepository.player.first()
                 missionRepository.generateDailySystemMissions(currentPlayer?.level ?: 1)
                 prefs.edit().putString("last_mission_date", today).apply()
                 prefs.edit().putLong("mission_start_time", System.currentTimeMillis()).apply()
             }
             
+            _penaltyActive.value = isPenaltySaved
             startTimer()
         }
     }
@@ -66,58 +68,77 @@ class SystemViewModel @Inject constructor(
     private fun startTimer() {
         viewModelScope.launch {
             val prefs = context.getSharedPreferences("solo_prefs", Context.MODE_PRIVATE)
-            var startTime = prefs.getLong("mission_start_time", System.currentTimeMillis())
-            val targetTime = startTime + TimeUnit.HOURS.toMillis(24) // ۲۴ ساعت بعد
-
+            
             while (true) {
                 val currentTime = System.currentTimeMillis()
-                val diff = targetTime - currentTime
-
-                if (diff > 0) {
-                    _timeLeft.value = diff / 1000 // تبدیل به ثانیه
-                } else {
-                    _timeLeft.value = 0
-                    // زمان تموم شد، مجازات اعمال میشه
-                    if (!_penaltyActive.value) {
+                val isPenalty = prefs.getBoolean("is_penalty", false)
+                
+                if (!isPenalty) {
+                    // فاز اول: ۲۴ ساعت برای ماموریت‌های روزانه
+                    val startTime = prefs.getLong("mission_start_time", currentTime)
+                    val targetTime = startTime + TimeUnit.HOURS.toMillis(24)
+                    val diff = targetTime - currentTime
+                    
+                    if (diff > 0) {
+                        _timeLeft.value = diff / 1000
+                    } else {
+                        // پایان زمان! مجازات فعال میشه
+                        _timeLeft.value = 0
+                        _penaltyActive.value = true
                         applyPenalty()
+                        prefs.edit().putBoolean("is_penalty", true)
+                            .putLong("penalty_start_time", currentTime).apply()
                     }
-                    break
+                } else {
+                    // فاز دوم: ۴ ساعت زمان مجازات
+                    _penaltyActive.value = true
+                    val penaltyStart = prefs.getLong("penalty_start_time", currentTime)
+                    val penaltyTarget = penaltyStart + TimeUnit.HOURS.toMillis(4)
+                    val diff = penaltyTarget - currentTime
+                    
+                    if (diff > 0) {
+                        _timeLeft.value = diff / 1000
+                    } else {
+                        // پایان زمان مجازات! روز بعد شروع میشه
+                        _timeLeft.value = 0
+                        _penaltyActive.value = false
+                        prefs.edit().putBoolean("is_penalty", false).apply()
+                        
+                        val currentPlayer = playerRepository.player.first()
+                        missionRepository.generateDailySystemMissions(currentPlayer?.level ?: 1)
+                        
+                        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                        prefs.edit().putString("last_mission_date", today)
+                            .putLong("mission_start_time", currentTime).apply()
+                    }
                 }
-                delay(1000) // هر ثانیه یک بار آپدیت میشه
+                delay(1000)
             }
         }
     }
 
     private suspend fun applyPenalty() {
-        // بررسی میکنیم آیا ماموریت‌های امروز تکمیل شدن یا نه
-        val currentMissions = missionsState.value
-        val incompleteMissions = currentMissions.filter { it.status != MissionStatus.COMPLETED }
+        val existingMissions = missionRepository.missions.first()
+        if (existingMissions.any { it.title == "مجازات سیستم (Penalty)" }) return
 
-        if (incompleteMissions.isNotEmpty()) {
-            _penaltyActive.value = true
-            // ساخت ماموریت مجازات
-            val penaltyMission = MissionEntity(
-                title = "مجازات سیستم (Penalty)",
-                description = "شما ماموریت‌های خود را تکمیل نکردید! سیستم دستور می‌دهد ۳۰ کیلومتر بدوید.",
-                type = MissionType.MAIN,
-                difficulty = "S",
-                status = MissionStatus.PENDING,
-                rewardXp = 0,
-                rewardGold = 0
-            )
-            // برای سادگی، فعلاً مجازات رو در لاگ سیستم ثبت می‌کنیم
-            // در فازهای بعدی به دیتابیس وصل میشه
-        }
+        val penaltyMission = MissionEntity(
+            title = "مجازات سیستم (Penalty)",
+            description = "شما ماموریت‌ها را تکمیل نکردید! سیستم دستور می‌دهد ۳۰ کیلومتر بدوید. (۴ ساعت فرصت دارید)",
+            type = MissionType.MAIN,
+            difficulty = "S",
+            status = MissionStatus.PENDING,
+            rewardXp = 0,
+            rewardGold = 0
+        )
+        missionRepository.insertSingleMission(penaltyMission)
     }
 
     fun requestNewMissions() {
         viewModelScope.launch {
             val currentPlayer = playerRepository.player.first()
             missionRepository.generateDailySystemMissions(currentPlayer?.level ?: 1)
-            // ریست کردن تایمر
             context.getSharedPreferences("solo_prefs", Context.MODE_PRIVATE)
                 .edit().putLong("mission_start_time", System.currentTimeMillis()).apply()
-            startTimer()
         }
     }
 
