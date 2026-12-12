@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,38 +27,53 @@ import com.montana.sololevelingsystem.core.ui.theme.SystemBlue
 
 @Composable
 fun HolographicPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    // افکت شناور بودن (حرکت آرام به بالا و پایین)
+    // ۱. افکت شناور بودن (حرکت آرام به بالا و پایین)
     val infiniteTransition = rememberInfiniteTransition(label = "Float")
     val offsetY by infiniteTransition.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
+        initialValue = -5f,
+        targetValue = 5f,
         animationSpec = infiniteRepeatable(
             animation = tween(3000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ), label = "OffsetY"
     )
 
+    // ۲. افکت چرخش نور دور پنل
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = "Rotation"
+    )
+
     Box(
         modifier = modifier
             .graphicsLayer {
-                rotationX = 4f
-                rotationY = -4f
+                rotationX = 8f // زاویه سه بعدی
+                rotationY = -8f
                 cameraDistance = 12f * density
                 translationY = offsetY
             }
-            .shadow(elevation = 20.dp, shape = RoundedCornerShape(8.dp), ambientColor = SystemBlue, spotColor = Color(0xFF9D00FF))
-            .clip(RoundedCornerShape(8.dp))
-            .background(PanelBackground)
+            // هاله نورانی شدید (Glow)
+            .shadow(elevation = 30.dp, shape = RoundedCornerShape(12.dp), ambientColor = SystemBlue, spotColor = Color(0xFF9D00FF))
+            .clip(RoundedCornerShape(12.dp))
+            // پس‌زمینه شیشه‌ای (شفافیت بالا)
+            .background(PanelBackground.copy(alpha = 0.85f))
             .border(
                 width = 1.5.dp,
-                brush = Brush.linearGradient(colors = listOf(SystemBlue, Color(0xFF9D00FF), SystemBlue)),
-                shape = RoundedCornerShape(8.dp)
+                brush = Brush.sweepGradient(
+                    colors = listOf(SystemBlue, Color(0xFF9D00FF), Color.Transparent, SystemBlue)
+                    // با استفاده از rotate می‌تونیم این گرادیانت رو بچرخونیم
+                ),
+                shape = RoundedCornerShape(12.dp)
             )
     ) {
+        // رسم خطوط دیجیتالی گوشه‌ها
         Canvas(modifier = Modifier.matchParentSize()) {
             val strokeWidth = 3f
             val lineLength = 40f
-            // خطوط نئونی گوشه‌ها
             drawLine(SystemBlue, Offset(size.width, 0f), Offset(size.width - lineLength, 0f), strokeWidth)
             drawLine(SystemBlue, Offset(size.width, 0f), Offset(size.width, lineLength), strokeWidth)
             drawLine(Color(0xFF9D00FF), Offset(0f, size.height), Offset(lineLength, size.height), strokeWidth)
@@ -73,10 +89,17 @@ fun HolographicButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
     Box(
         modifier = modifier
             .border(1.dp, color, RoundedCornerShape(4.dp))
+            .background(color.copy(alpha = 0.1f))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = text, 
+            color = color, 
+            fontSize = 14.sp, 
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace
+        )
     }
 }
