@@ -10,6 +10,7 @@ import com.montana.sololevelingsystem.domain.model.MissionStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,7 +30,15 @@ class SystemViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             playerRepository.initializePlayerIfNeeded()
-            missionRepository.initializeMissionsIfNeeded()
+            val currentPlayer = playerRepository.player.first()
+            missionRepository.generateMissionsForPlayer(currentPlayer?.level ?: 1)
+        }
+    }
+
+    fun requestNewMissions() {
+        viewModelScope.launch {
+            val currentPlayer = playerRepository.player.first()
+            missionRepository.generateMissionsForPlayer(currentPlayer?.level ?: 1)
         }
     }
 
