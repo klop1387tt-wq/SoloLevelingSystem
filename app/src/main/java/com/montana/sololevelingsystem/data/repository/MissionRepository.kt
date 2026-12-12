@@ -13,66 +13,61 @@ class MissionRepository @Inject constructor(private val missionDao: MissionDao) 
 
     val missions: Flow<List<MissionEntity>> = missionDao.getAllMissions()
 
-    // سیستم خودش تصمیم می‌گیره چه ماموریت‌هایی بده (۱ جسمی، ۲ ذهنی)
+    // موتور تولید ماموریت سیستم (بدون نیاز به اینترنت)
     suspend fun generateDailySystemMissions(playerLevel: Int) {
+        // ۱. پاک کردن ماموریت‌های قبلی
         missionDao.deleteAllMissions()
 
-        val physicalMissions = listOf(
-            "۵۰ شنا و ۵۰ دراز و نشست",
-            "۳۰ دقیقه دویدن در هوای آزاد",
-            "۱۰۰ طناب زدن",
-            "۲۰ دقیقه پیاده‌روی سریع"
-        )
+        // --- تولید ماموریت جسمی ---
+        val physicalActions = listOf("شنا", "دراز و نشست", "طناب زدن", "اسکات", "بارفیکس")
+        val physicalAmounts = listOf("۲۰", "۳۰", "۵۰", "۷۰", "۱۰۰")
+        val physicalAction = physicalActions.random()
+        val physicalAmount = physicalAmounts.random()
         
-        val mentalMissions = listOf(
-            "۳۰ دقیقه مطالعه عمیق بدون گوشی",
-            "۱۰ دقیقه مدیتیشن و تمرکز",
-            "نوشتن ۳ صفحه از افکار روزانه",
-            "حل ۳ پازل فکری یا منطقی"
+        val physicalMission = MissionEntity(
+            title = "خلق سیستم: تمرین جسمی",
+            description = "سیستم دستور می‌دهد: $physicalAmount $physicalAction انجام بده.",
+            type = MissionType.DAILY,
+            difficulty = if (playerLevel < 5) "E" else "D",
+            status = MissionStatus.PENDING,
+            rewardXp = 100L,
+            rewardGold = 20
         )
 
-        val selected = mutableListOf<MissionEntity>()
+        // --- تولید ماموریت ذهنی اول ---
+        val mentalActions1 = listOf("مطالعه", "حل پازل", "یادگیری لغت جدید", "تمرین ریاضی")
+        val mentalTimes1 = listOf("۱۰ دقیقه", "۱۵ دقیقه", "۲۰ دقیقه", "۳۰ دقیقه")
+        val mentalAction1 = mentalActions1.random()
+        val mentalTime1 = mentalTimes1.random()
 
-        // ۱. ماموریت جسمی
-        selected.add(
-            MissionEntity(
-                title = "ماموریت جسمی سیستم",
-                description = physicalMissions.random(),
-                type = MissionType.DAILY,
-                difficulty = if(playerLevel < 5) "E" else "D",
-                status = MissionStatus.PENDING,
-                rewardXp = 100L,
-                rewardGold = 20
-            )
+        val mentalMission1 = MissionEntity(
+            title = "خلق سیستم: تمرکز ذهنی",
+            description = "سیستم دستور می‌دهد: $mentalTime1 $mentalAction1 انجام بده.",
+            type = MissionType.DAILY,
+            difficulty = "E",
+            status = MissionStatus.PENDING,
+            rewardXp = 80L,
+            rewardGold = 15
         )
 
-        // ۲. ماموریت ذهنی اول
-        selected.add(
-            MissionEntity(
-                title = "ماموریت ذهنی سیستم",
-                description = mentalMissions.random(),
-                type = MissionType.DAILY,
-                difficulty = "E",
-                status = MissionStatus.PENDING,
-                rewardXp = 80L,
-                rewardGold = 15
-            )
+        // --- تولید ماموریت ذهنی دوم ---
+        val mentalActions2 = listOf("مدیتیشن", "نوشتن افکار", "برنامه‌ریزی روز", "تمرین سکوت")
+        val mentalTimes2 = listOf("۵ دقیقه", "۱۰ دقیقه", "۱۵ دقیقه")
+        val mentalAction2 = mentalActions2.random()
+        val mentalTime2 = mentalTimes2.random()
+
+        val mentalMission2 = MissionEntity(
+            title = "خلق سیستم: آرامش ذهن",
+            description = "سیستم دستور می‌دهد: $mentalTime2 $mentalAction2 انجام بده.",
+            type = MissionType.DAILY,
+            difficulty = "E",
+            status = MissionStatus.PENDING,
+            rewardXp = 60L,
+            rewardGold = 10
         )
 
-        // ۳. ماموریت ذهنی دوم
-        selected.add(
-            MissionEntity(
-                title = "ماموریت ذهنی سیستم",
-                description = mentalMissions.random(),
-                type = MissionType.DAILY,
-                difficulty = "D",
-                status = MissionStatus.PENDING,
-                rewardXp = 120L,
-                rewardGold = 25
-            )
-        )
-
-        missionDao.insertMissions(selected)
+        // ذخیره ۳ ماموریت تولید شده در دیتابیس
+        missionDao.insertMissions(listOf(physicalMission, mentalMission1, mentalMission2))
     }
 
     suspend fun updateMissionStatus(missionId: Int, status: MissionStatus) {
