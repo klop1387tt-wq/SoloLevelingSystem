@@ -29,7 +29,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.montana.sololevelingsystem.core.ui.components.HolographicButton
 import com.montana.sololevelingsystem.core.ui.components.HolographicPanel
 import com.montana.sololevelingsystem.core.ui.theme.*
-import com.montana.sololevelingsystem.data.local.ShadowEntity
 import com.montana.sololevelingsystem.domain.model.MissionStatus
 import com.montana.sololevelingsystem.presentation.CombatViewModel
 import com.montana.sololevelingsystem.presentation.CoreViewModel
@@ -65,7 +64,7 @@ fun MainScreen(
         CombatScreen(
             state = combatState,
             onAttack = { combatViewModel.attack() },
-            onArise = { combatViewModel.extractShadow() },
+            onArise = { combatViewModel.extractShadow() }, // دکمه جدید
             onClose = { combatViewModel.endCombat() }
         )
     } else {
@@ -117,9 +116,157 @@ fun MainScreen(
     }
 }
 
-// ... (توابع StatusScreen, StatItem, StatusBar, MissionScreen, DungeonScreen, VerificationDialog رو دقیقاً از پیام قبلی کپی کن) ...
+@Composable
+fun StatusScreen(viewModel: SystemViewModel) {
+    val player by viewModel.playerState.collectAsState()
 
-// --- صفحه ارتش سایه‌ها ---
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("STATUS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, fontFamily = FontFamily.Monospace)
+        Spacer(modifier = Modifier.height(24.dp))
+        
+        if (player != null) {
+            HolographicPanel {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${player?.level}", color = SystemBlue, fontSize = 72.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
+                    Text("LEVEL", color = TextSecondary, fontSize = 14.sp, letterSpacing = 2.sp)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("JOB: ${player?.job}", color = TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text("TITLE: ${player?.title}", color = TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                StatusBar(label = "HP", current = 220, max = 220, icon = "❤️")
+                Spacer(modifier = Modifier.height(12.dp))
+                StatusBar(label = "MP", current = 22, max = 22, icon = "💧")
+                Spacer(modifier = Modifier.height(12.dp))
+                StatusBar(label = "FATIGUE", current = 3, max = 100, icon = "💀", isRed = true)
+                Spacer(modifier = Modifier.height(32.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatItem(label = "STR", value = "${player?.statStr}")
+                        StatItem(label = "AGI", value = "${player?.statAgi}")
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatItem(label = "VIT", value = "${player?.statVit}")
+                        StatItem(label = "INT", value = "${player?.statInt}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatItem(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${label}: ", color = SystemBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+        Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable
+fun StatusBar(label: String, current: Int, max: Int, icon: String = "", isRed: Boolean = false) {
+    val color = if (isRed) SystemRed else SystemBlue
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(icon, fontSize = 14.sp, modifier = Modifier.padding(end = 8.dp))
+        Text(label, color = TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(60.dp))
+        Box(modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1A2A3A))) {
+            Box(modifier = Modifier.fillMaxWidth(current.toFloat()/max).fillMaxHeight().background(color))
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("$current/$max", color = TextSecondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable
+fun MissionScreen(viewModel: SystemViewModel) {
+    val missions by viewModel.missionsState.collectAsState()
+    val timeLeft by viewModel.timeLeft.collectAsState()
+    val isPenalty by viewModel.penaltyActive.collectAsState()
+    var missionToVerify by remember { mutableStateOf<com.montana.sololevelingsystem.data.local.MissionEntity?>(null) }
+
+    if (missionToVerify != null) {
+        VerificationDialog(
+            mission = missionToVerify!!,
+            onVerified = {
+                viewModel.completeMission(missionToVerify!!)
+                missionToVerify = null
+            },
+            onCancel = { missionToVerify = null }
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val hours = TimeUnit.SECONDS.toHours(timeLeft)
+            val minutes = TimeUnit.SECONDS.toMinutes(timeLeft) % 60
+            val seconds = timeLeft % 60
+            val timeString = String.format("%02d:%02d:%02d", hours, minutes, seconds)
+            
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (isPenalty) "PENALTY: " else "TIME: ", 
+                    color = SystemRed, fontSize = 14.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = timeString, color = SystemRed, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
+                )
+            }
+
+            HolographicButton(text = "درخواست از سیستم", onClick = { viewModel.requestNewMissions() })
+        }
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(missions) { mission ->
+                HolographicPanel {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(mission.title, color = if(mission.title.contains("مجازات")) SystemRed else Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Text("[${mission.difficulty}]", color = SystemBlue, fontFamily = FontFamily.Monospace)
+                    }
+                    Text(mission.description, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp), fontFamily = FontFamily.Monospace)
+                    
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        when (mission.status) {
+                            MissionStatus.PENDING -> HolographicButton("پذیرش", { viewModel.acceptMission(mission.id) })
+                            MissionStatus.ACTIVE -> HolographicButton("تکمیل", { missionToVerify = mission })
+                            MissionStatus.COMPLETED -> Text("تکمیل شده", color = Color.Gray, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DungeonScreen(viewModel: CombatViewModel) {
+    val enemies by viewModel.enemies.collectAsState()
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("DUNGEONS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(enemies) { enemy ->
+                HolographicPanel {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(enemy.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("[${enemy.rank}]", color = SystemRed, fontWeight = FontWeight.Bold)
+                    }
+                    Text(enemy.description, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HolographicButton(text = "ورود به نبرد", onClick = { viewModel.startCombat(enemy) }, isPrimary = false)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ShadowArmyScreen(viewModel: CombatViewModel) {
     val shadows by viewModel.shadows.collectAsState()
@@ -152,6 +299,60 @@ fun ShadowArmyScreen(viewModel: CombatViewModel) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun VerificationDialog(
+    mission: com.montana.sololevelingsystem.data.local.MissionEntity,
+    onVerified: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var progress by remember { mutableFloatStateOf(1f) }
+    var statusText by remember { mutableStateOf("در حال اسکن تلاش بازیکن...") }
+
+    LaunchedEffect(Unit) {
+        for (i in 1..50) {
+            delay(100)
+            progress = 1f - (i / 50f)
+        }
+        statusText = "تایید شد! پاداش در حال پردازش است..."
+        delay(500)
+        onVerified()
+    }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onCancel() }) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(PanelBackground)
+                .border(1.5.dp, Brush.linearGradient(listOf(SystemBlue, Color(0xFF9D00FF))), RoundedCornerShape(8.dp))
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "SYSTEM VERIFICATION", color = SystemBlue, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp, fontFamily = FontFamily.Monospace
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = statusText, color = Color.White, fontSize = 16.sp, fontFamily = FontFamily.Monospace
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                LinearProgressIndicator(
+                    progress = { 1f - progress },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = SystemBlue,
+                    trackColor = Color(0xFF1A2A3A)
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "ماموریت: ${mission.title}", color = TextSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace
+                )
             }
         }
     }
