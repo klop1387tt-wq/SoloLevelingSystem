@@ -31,21 +31,22 @@ class SystemViewModel @Inject constructor(
         viewModelScope.launch {
             playerRepository.initializePlayerIfNeeded()
             val currentPlayer = playerRepository.player.first()
-            missionRepository.generateMissionsForPlayer(currentPlayer?.level ?: 1)
+            // سیستم در بدو ورود، ۳ ماموریت روزانه میده
+            if (missionsState.value.isEmpty()) {
+                missionRepository.generateDailySystemMissions(currentPlayer?.level ?: 1)
+            }
         }
     }
 
     fun requestNewMissions() {
         viewModelScope.launch {
             val currentPlayer = playerRepository.player.first()
-            missionRepository.generateMissionsForPlayer(currentPlayer?.level ?: 1)
+            missionRepository.generateDailySystemMissions(currentPlayer?.level ?: 1)
         }
     }
 
     fun acceptMission(missionId: Int) {
-        viewModelScope.launch {
-            missionRepository.updateMissionStatus(missionId, MissionStatus.ACTIVE)
-        }
+        viewModelScope.launch { missionRepository.updateMissionStatus(missionId, MissionStatus.ACTIVE) }
     }
 
     fun completeMission(mission: MissionEntity) {
