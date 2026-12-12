@@ -30,4 +30,6 @@ object AppModule {
     fun provideCoreDao(database: AppDatabase): CoreDao = database.coreDao()
     @Provides
     fun provideEnemyDao(database: AppDatabase): EnemyDao = database.enemyDao()
+    @Provides
+    fun provideShadowDao(database: AppDatabase): ShadowDao = database.shadowDao()
 }
