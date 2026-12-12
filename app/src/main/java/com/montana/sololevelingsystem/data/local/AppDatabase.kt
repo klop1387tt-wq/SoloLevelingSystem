@@ -2,8 +2,21 @@ package com.montana.sololevelingsystem.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import com.montana.sololevelingsystem.domain.model.MissionStatus
+import com.montana.sololevelingsystem.domain.model.MissionType
 
-@Database(entities = [PlayerEntity::class], version = 1, exportSchema = false)
+class Converters {
+    @TypeConverter fun fromMissionType(value: MissionType) = value.name
+    @TypeConverter fun toMissionType(value: String) = MissionType.valueOf(value)
+    @TypeConverter fun fromMissionStatus(value: MissionStatus) = value.name
+    @TypeConverter fun toMissionStatus(value: String) = MissionStatus.valueOf(value)
+}
+
+@Database(entities = [PlayerEntity::class, MissionEntity::class], version = 2, exportSchema = false)
+@TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playerDao(): PlayerDao
+    abstract fun missionDao(): MissionDao
 }
