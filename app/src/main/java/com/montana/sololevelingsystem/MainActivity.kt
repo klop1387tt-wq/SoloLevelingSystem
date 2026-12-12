@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +23,9 @@ import com.montana.sololevelingsystem.core.ui.components.HolographicButton
 import com.montana.sololevelingsystem.core.ui.components.HolographicPanel
 import com.montana.sololevelingsystem.core.ui.theme.*
 import com.montana.sololevelingsystem.domain.model.MissionStatus
+import com.montana.sololevelingsystem.presentation.CoreViewModel
 import com.montana.sololevelingsystem.presentation.SystemViewModel
+import com.montana.sololevelingsystem.presentation.screens.CoreScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -38,7 +41,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MainScreen(viewModel: SystemViewModel = hiltViewModel()) {
+fun MainScreen(
+    systemViewModel: SystemViewModel = hiltViewModel(),
+    coreViewModel: CoreViewModel = hiltViewModel()
+) {
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
@@ -58,15 +64,25 @@ fun MainScreen(viewModel: SystemViewModel = hiltViewModel()) {
                     onClick = { selectedTab = 1 },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = SystemBlue, unselectedIconColor = TextSecondary)
                 )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Settings, contentDescription = "هسته") },
+                    label = { Text("هسته") },
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = SystemBlue, unselectedIconColor = TextSecondary)
+                )
             }
         },
         containerColor = DarkBackground
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-            if (selectedTab == 0) {
-                StatusScreen(viewModel)
-            } else {
-                MissionScreen(viewModel)
+            when (selectedTab) {
+                0 -> StatusScreen(systemViewModel)
+                1 -> MissionScreen(systemViewModel)
+                2 -> {
+                    val logs by coreViewModel.coreLogs.collectAsState()
+                    CoreScreen(logs)
+                }
             }
         }
     }
