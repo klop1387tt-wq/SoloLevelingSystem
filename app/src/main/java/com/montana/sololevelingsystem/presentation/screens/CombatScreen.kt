@@ -20,6 +20,7 @@ import com.montana.sololevelingsystem.presentation.CombatState
 fun CombatScreen(
     state: CombatState,
     onAttack: () -> Unit,
+    onArise: () -> Unit,
     onClose: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize().background(DarkBackground).padding(16.dp), contentAlignment = Alignment.Center) {
@@ -70,8 +71,14 @@ fun CombatScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     if (!state.isVictory && !state.isDefeat) {
                         HolographicButton(text = "حمله (Attack)", onClick = onAttack)
+                    } else if (state.isVictory) {
+                        if (state.canExtract) {
+                            HolographicButton(text = "برخیز (Arise)", onClick = onArise, isPrimary = true)
+                        } else {
+                            HolographicButton(text = "بازگشت", onClick = onClose, isPrimary = false)
+                        }
                     } else {
-                        HolographicButton(text = "بازگشت", onClick = onClose, isPrimary = false)
+                        HolographicButton(text = "فرار", onClick = onClose, isPrimary = false)
                     }
                 }
             }
