@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +32,8 @@ import com.montana.sololevelingsystem.presentation.CoreViewModel
 import com.montana.sololevelingsystem.presentation.SystemViewModel
 import com.montana.sololevelingsystem.presentation.screens.CoreScreen
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
+import java.util.concurrent.TimeUnit
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -96,31 +100,20 @@ fun StatusScreen(viewModel: SystemViewModel) {
         
         if (player != null) {
             HolographicPanel {
-                // بخش سطح
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${player?.level}", color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold)
                     Text("LEVEL", color = SystemBlue, fontSize = 12.sp)
                 }
-                
                 Spacer(modifier = Modifier.height(8.dp))
-                
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("JOB: ${player?.job}", color = TextSecondary, fontSize = 12.sp)
                     Text("TITLE: ${player?.title}", color = TextSecondary, fontSize = 12.sp)
                 }
-
                 Spacer(modifier = Modifier.height(24.dp))
-
-                // نوارهای HP و MP
                 StatusBar(label = "HP", current = 220, max = 220)
                 Spacer(modifier = Modifier.height(8.dp))
                 StatusBar(label = "MP", current = 22, max = 22)
-                Spacer(modifier = Modifier.height(8.dp))
-                StatusBar(label = "FATIGUE", current = 3, max = 100, isRed = true)
-
                 Spacer(modifier = Modifier.height(24.dp))
-
-                // ویژگی‌ها (STR, AGI, VIT, INT)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("STR: ${player?.statStr}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -137,12 +130,11 @@ fun StatusScreen(viewModel: SystemViewModel) {
 }
 
 @Composable
-fun StatusBar(label: String, current: Int, max: Int, isRed: Boolean = false) {
-    val color = if (isRed) SystemRed else SystemBlue
+fun StatusBar(label: String, current: Int, max: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = color, fontSize = 12.sp, modifier = Modifier.width(50.dp))
+        Text(label, color = SystemBlue, fontSize = 12.sp, modifier = Modifier.width(50.dp))
         Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF1A2A3A))) {
-            Box(modifier = Modifier.fillMaxWidth(current.toFloat()/max).fillMaxHeight().background(color))
+            Box(modifier = Modifier.fillMaxWidth(current.toFloat()/max).fillMaxHeight().background(SystemBlue))
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text("$current/$max", color = TextSecondary, fontSize = 10.sp)
@@ -152,14 +144,43 @@ fun StatusBar(label: String, current: Int, max: Int, isRed: Boolean = false) {
 @Composable
 fun MissionScreen(viewModel: SystemViewModel) {
     val missions by viewModel.missionsState.collectAsState()
+    val timeLeft by viewModel.timeLeft.collectAsState()
+    var missionToVerify by remember { mutableStateOf<com.montana.sololevelingsystem.data.local.MissionEntity?>(null) }
+
+    if (missionToVerify != null) {
+        VerificationDialog(
+            mission = missionToVerify!!,
+            onVerified = {
+                viewModel.completeMission(missionToVerify!!)
+                missionToVerify = null
+            },
+            onCancel = { missionToVerify = null }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        // نوار بالای صفحه: تایمر قرمز سمت چپ، دکمه درخواست سمت راست
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("MISSIONS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            // تایمر قرمز
+            val hours = TimeUnit.SECONDS.toHours(timeLeft)
+            val minutes = TimeUnit.SECONDS.toMinutes(timeLeft) % 60
+            val seconds = timeLeft % 60
+            val timeString = String.format("%02d:%02d:%02d", hours, minutes, seconds)
+            
+            Text(
+                text = timeString,
+                color = SystemRed,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .border(1.dp, SystemRed, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+
             HolographicButton(text = "درخواست از سیستم", onClick = { viewModel.requestNewMissions() })
         }
 
@@ -177,11 +198,74 @@ fun MissionScreen(viewModel: SystemViewModel) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         when (mission.status) {
                             MissionStatus.PENDING -> HolographicButton("پذیرش", { viewModel.acceptMission(mission.id) })
-                            MissionStatus.ACTIVE -> HolographicButton("تکمیل", { viewModel.completeMission(mission) })
+                            MissionStatus.ACTIVE -> HolographicButton("تکمیل", { missionToVerify = mission })
                             MissionStatus.COMPLETED -> Text("تکمیل شده", color = Color.Gray)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun VerificationDialog(
+    mission: com.montana.sololevelingsystem.data.local.MissionEntity,
+    onVerified: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var progress by remember { mutableFloatStateOf(1f) }
+    var statusText by remember { mutableStateOf("در حال اسکن تلاش بازیکن...") }
+
+    LaunchedEffect(Unit) {
+        for (i in 1..50) {
+            delay(100)
+            progress = 1f - (i / 50f)
+        }
+        statusText = "تایید شد! پاداش در حال پردازش است..."
+        delay(500)
+        onVerified()
+    }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onCancel() }) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(PanelBackground)
+                .border(1.dp, Brush.linearGradient(listOf(SystemBlue, Color(0xFF9D00FF))), RoundedCornerShape(8.dp))
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "SYSTEM VERIFICATION",
+                    color = SystemBlue,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = statusText,
+                    color = Color.White,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                
+                LinearProgressIndicator(
+                    progress = { 1f - progress },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color = SystemBlue,
+                    trackColor = Color(0xFF1A2A3A)
+                )
+                
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "ماموریت: ${mission.title}",
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
             }
         }
     }
