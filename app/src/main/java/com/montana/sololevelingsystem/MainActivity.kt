@@ -3,9 +3,11 @@ package com.montana.sololevelingsystem
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.List
@@ -14,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,23 +55,17 @@ fun MainScreen(
             NavigationBar(containerColor = PanelBackground) {
                 NavigationBarItem(
                     icon = { Icon(Icons.Default.AccountBox, contentDescription = "وضعیت") },
-                    label = { Text("وضعیت") },
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                    label = { Text("وضعیت") }, selected = selectedTab == 0, onClick = { selectedTab = 0 },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = SystemBlue, unselectedIconColor = TextSecondary)
                 )
                 NavigationBarItem(
                     icon = { Icon(Icons.Default.List, contentDescription = "مأموریت‌ها") },
-                    label = { Text("مأموریت‌ها") },
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
+                    label = { Text("مأموریت‌ها") }, selected = selectedTab == 1, onClick = { selectedTab = 1 },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = SystemBlue, unselectedIconColor = TextSecondary)
                 )
                 NavigationBarItem(
                     icon = { Icon(Icons.Default.Settings, contentDescription = "هسته") },
-                    label = { Text("هسته") },
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    label = { Text("هسته") }, selected = selectedTab == 2, onClick = { selectedTab = 2 },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = SystemBlue, unselectedIconColor = TextSecondary)
                 )
             }
@@ -93,23 +90,62 @@ fun StatusScreen(viewModel: SystemViewModel) {
     val player by viewModel.playerState.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("STATUS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("STATUS", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(modifier = Modifier.height(16.dp))
         
         if (player != null) {
             HolographicPanel {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("LEVEL", color = SystemBlue); Text("${player?.level}", color = Color.White, fontWeight = FontWeight.Bold)
+                // بخش سطح
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${player?.level}", color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("LEVEL", color = SystemBlue, fontSize = 12.sp)
                 }
+                
                 Spacer(modifier = Modifier.height(8.dp))
+                
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("RANK", color = SystemBlue); Text("${player?.rank}", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("JOB: ${player?.job}", color = TextSecondary, fontSize = 12.sp)
+                    Text("TITLE: ${player?.title}", color = TextSecondary, fontSize = 12.sp)
                 }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // نوارهای HP و MP
+                StatusBar(label = "HP", current = 220, max = 220)
                 Spacer(modifier = Modifier.height(8.dp))
+                StatusBar(label = "MP", current = 22, max = 22)
+                Spacer(modifier = Modifier.height(8.dp))
+                StatusBar(label = "FATIGUE", current = 3, max = 100, isRed = true)
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // ویژگی‌ها (STR, AGI, VIT, INT)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("GOLD", color = SystemBlue); Text("${player?.gold} G", color = Color.White, fontWeight = FontWeight.Bold)
+                    Column {
+                        Text("STR: ${player?.statStr}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("AGI: ${player?.statAgi}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column {
+                        Text("VIT: ${player?.statVit}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("INT: ${player?.statInt}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun StatusBar(label: String, current: Int, max: Int, isRed: Boolean = false) {
+    val color = if (isRed) SystemRed else SystemBlue
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = color, fontSize = 12.sp, modifier = Modifier.width(50.dp))
+        Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF1A2A3A))) {
+            Box(modifier = Modifier.fillMaxWidth(current.toFloat()/max).fillMaxHeight().background(color))
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("$current/$max", color = TextSecondary, fontSize = 10.sp)
     }
 }
 
