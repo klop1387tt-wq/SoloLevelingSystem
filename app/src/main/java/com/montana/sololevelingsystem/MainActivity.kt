@@ -109,25 +109,78 @@ fun MainScreen(
     }
 }
 
-// ... (بقیه توابع StatusScreen, MissionScreen, VerificationDialog و StatusBar رو دقیقاً همون‌طور که توی پیام قبلی بود بذار، تغییری نمی‌کنن) ...
-
 @Composable
-fun DungeonScreen(viewModel: CombatViewModel) {
-    val enemies by viewModel.enemies.collectAsState()
+fun MissionScreen(viewModel: SystemViewModel) {
+    val missions by viewModel.missionsState.collectAsState()
+    val timeLeft by viewModel.timeLeft.collectAsState()
+    val isPenalty by viewModel.penaltyActive.collectAsState()
+    var missionToVerify by remember { mutableStateOf<com.montana.sololevelingsystem.data.local.MissionEntity?>(null) }
+
+    if (missionToVerify != null) {
+        VerificationDialog(
+            mission = missionToVerify!!,
+            onVerified = {
+                viewModel.completeMission(missionToVerify!!)
+                missionToVerify = null
+            },
+            onCancel = { missionToVerify = null }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("DUNGEONS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+        // تایمر قرمز و دکمه
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val hours = TimeUnit.SECONDS.toHours(timeLeft)
+            val minutes = TimeUnit.SECONDS.toMinutes(timeLeft) % 60
+            val seconds = timeLeft % 60
+            val timeString = String.format("%02d:%02d:%02d", hours, minutes, seconds)
+            
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (isPenalty) "PENALTY: " else "TIME: ", 
+                    color = SystemRed, 
+                    fontSize = 14.sp, 
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = timeString,
+                    color = SystemRed,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            HolographicButton(text = "درخواست از سیستم", onClick = { viewModel.requestNewMissions() })
+        }
+
         LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(enemies) { enemy ->
+            items(missions) { mission ->
                 HolographicPanel {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(enemy.name, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("[${enemy.rank}]", color = SystemRed, fontWeight = FontWeight.Bold)
+                        Text(mission.title, color = if(mission.title.contains("مجازات")) SystemRed else Color.White, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Text("[${mission.difficulty}]", color = SystemBlue, fontFamily = FontFamily.Monospace)
                     }
-                    Text(enemy.description, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HolographicButton(text = "ورود به نبرد", onClick = { viewModel.startCombat(enemy) }, isPrimary = false)
+                    Text(mission.description, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp), fontFamily = FontFamily.Monospace)
+                    
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        when (mission.status) {
+                            MissionStatus.PENDING -> HolographicButton("پذیرش", { viewModel.acceptMission(mission.id) })
+                            MissionStatus.ACTIVE -> HolographicButton("تکمیل", { missionToVerify = mission })
+                            MissionStatus.COMPLETED -> Text("تکمیل شده", color = Color.Gray, fontFamily = FontFamily.Monospace)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+// ... (بقیه توابع StatusScreen, DungeonScreen, VerificationDialog, StatusBar, StatItem, CoreScreen همون‌طور که در پیام‌های قبلی بود، بدون تغییر بذار) ...
