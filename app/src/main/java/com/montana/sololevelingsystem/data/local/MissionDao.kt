@@ -12,6 +12,12 @@ interface MissionDao {
     @Query("SELECT * FROM missions")
     fun getAllMissions(): Flow<List<MissionEntity>>
 
+    @Query("SELECT COUNT(*) FROM missions")
+    suspend fun getMissionsCount(): Int
+
+    @Query("DELETE FROM missions")
+    suspend fun deleteAllMissions()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMissions(missions: List<MissionEntity>)
 
