@@ -12,11 +12,14 @@ interface MissionDao {
     @Query("SELECT * FROM missions")
     fun getAllMissions(): Flow<List<MissionEntity>>
 
+    @Query("DELETE FROM missions") // این خط رو جا انداخته بودم!
+    suspend fun deleteAllMissions()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMissions(missions: List<MissionEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSingleMission(mission: MissionEntity) // این خط برای اضافه کردن مجازات
+    suspend fun insertSingleMission(mission: MissionEntity)
 
     @Query("UPDATE missions SET status = :status WHERE id = :missionId")
     suspend fun updateMissionStatus(missionId: Int, status: MissionStatus)
