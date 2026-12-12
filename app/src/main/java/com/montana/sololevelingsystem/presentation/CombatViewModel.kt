@@ -3,9 +3,10 @@ package com.montana.sololevelingsystem.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.montana.sololevelingsystem.data.local.EnemyEntity
+import com.montana.sololevelingsystem.data.local.ShadowEntity
 import com.montana.sololevelingsystem.data.repository.EnemyRepository
 import com.montana.sololevelingsystem.data.repository.PlayerRepository
-import com.montana.sololevelingsystem.domain.model.MissionStatus
+import com.montana.sololevelingsystem.data.repository.ShadowRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -17,16 +18,20 @@ data class CombatState(
     val playerCurrentHp: Int = 220,
     val combatLog: List<String> = emptyList(),
     val isVictory: Boolean = false,
-    val isDefeat: Boolean = false
+    val isDefeat: Boolean = false,
+    val canExtract: Boolean = false,
+    val extractionDone: Boolean = false
 )
 
 @HiltViewModel
 class CombatViewModel @Inject constructor(
     private val enemyRepository: EnemyRepository,
-    private val playerRepository: PlayerRepository
+    private val playerRepository: PlayerRepository,
+    private val shadowRepository: ShadowRepository
 ) : ViewModel() {
 
     val enemies = enemyRepository.enemies.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val shadows = shadowRepository.shadows.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _combatState = MutableStateFlow(CombatState())
     val combatState: StateFlow<CombatState> = _combatState
@@ -49,21 +54,21 @@ class CombatViewModel @Inject constructor(
         val enemy = state.activeEnemy ?: return
         if (state.isVictory || state.isDefeat) return
 
-        // آسیب بازیکن (فرضی)
         val playerDamage = 20 + (10..30).random()
         val newEnemyHp = (state.enemyCurrentHp - playerDamage).coerceAtLeast(0)
         val log = mutableListOf("شما $playerDamage آسیب وارد کردید.")
 
         if (newEnemyHp <= 0) {
             log.add("${enemy.name} شکست خورد!")
-            _combatState.value = state.copy(enemyCurrentHp = 0, combatLog = state.combatLog + log, isVictory = true)
-            // پاداش
+            _combatState.value = state.copy(
+                enemyCurrentHp = 0, combatLog = state.combatLog + log, 
+                isVictory = true, canExtract = true // دکمه استخراج فعال میشه
+            )
             viewModelScope.launch {
                 val player = playerRepository.player.first() ?: return@launch
                 playerRepository.updateProgress(player.xp + enemy.rewardXp, player.level, player.rank)
             }
         } else {
-            // حمله دشمن
             val enemyDamage = (enemy.attack - 5).coerceAtLeast(1)
             val newPlayerHp = (state.playerCurrentHp - enemyDamage).coerceAtLeast(0)
             log.add("${enemy.name} $enemyDamage آسیب وارد کرد.")
@@ -74,6 +79,28 @@ class CombatViewModel @Inject constructor(
             } else {
                 _combatState.value = state.copy(enemyCurrentHp = newEnemyHp, playerCurrentHp = newPlayerHp, combatLog = state.combatLog + log)
             }
+        }
+    }
+
+    fun extractShadow() {
+        val state = _combatState.value
+        val enemy = state.activeEnemy ?: return
+        if (!state.canExtract || state.extractionDone) return
+
+        val newShadow = ShadowEntity(
+            name = "سایه ${enemy.name}",
+            rank = enemy.rank,
+            extractedFrom = enemy.name
+        )
+        viewModelScope.launch {
+            shadowRepository.extractShadow(newShadow)
+            _combatState.value = state.copy(canExtract = false, extractionDone = true, combatLog = state.combatLog + "سایه با موفقیت استخراج شد! (Arise)")
+        }
+    }
+
+    fun toggleSummon(shadow: ShadowEntity) {
+        viewModelScope.launch {
+            shadowRepository.updateSummonStatus(shadow.id, !shadow.isSummoned)
         }
     }
 
