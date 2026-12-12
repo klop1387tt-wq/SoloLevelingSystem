@@ -118,7 +118,14 @@ fun MissionScreen(viewModel: SystemViewModel) {
     val missions by viewModel.missionsState.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("MISSIONS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("MISSIONS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            HolographicButton(text = "درخواست از سیستم", onClick = { viewModel.requestNewMissions() })
+        }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(missions) { mission ->
